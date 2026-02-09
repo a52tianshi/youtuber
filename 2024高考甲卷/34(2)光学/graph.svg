@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="360">
+  <defs>
+    <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+      <polygon points="0 0, 10 3, 0 6" fill="blue" />
+    </marker>
+    <!-- 黑色箭头：指向下方（用于标注线上端，y=260处） -->
+    <!-- orient="90" 使箭头指向下方，refX和refY确保箭头对齐线段 -->
+    <marker id="arrowhead-black-down" markerWidth="10" markerHeight="10" refX="5" refY="0" orient="0">
+      <polygon points="5 0, 0 8, 10 8" fill="black" />
+    </marker>
+    <!-- 黑色箭头：指向上方（用于标注线下端，y=300处） -->
+    <!-- orient="-90" 使箭头指向上方，refX和refY确保箭头对齐线段 -->
+    <marker id="arrowhead-black-up" markerWidth="10" markerHeight="10" refX="5" refY="10" orient="0">
+      <polygon points="5 10, 0 2, 10 2" fill="black" />
+    </marker>
+  </defs>
+  <style>
+    text {
+      font-family: "Times New Roman", serif;
+      font-size: 26px;
+    }
+    .arc {
+      fill: none;
+      stroke: black;
+      stroke-width: 2;
+    }
+    .edge {
+      stroke: black;
+      stroke-width: 2;
+    }
+  </style>
+
+  <!-- 白色背景 -->
+  <rect width="520" height="360" fill="white"/>
+
+  <!-- 四分之一圆：圆心在B点，圆弧在左上角 -->
+  <!-- 设置半径 R = 200，圆心B在 (400, 300) -->
+  <!-- A点在 (200, 300)，C点在 (400, 100) -->
+  <!-- 圆弧从A到C，以B为圆心，顺时针方向 -->
+  <!-- SVG中：large-arc-flag=0表示小弧（<180度），sweep-flag=1表示顺时针 -->
+  <path class="arc" d="M 200 300 A 200 200 0 0 1 400 100" />
+  
+  <!-- AB 边（底边，水平，从A到B） -->
+  <line class="edge" x1="200" y1="300" x2="400" y2="300" />
+  
+  <!-- BC 边（右边，垂直，从B到C） -->
+  <line class="edge" x1="400" y1="300" x2="400" y2="100" />
+  
+  <!-- 标注点 A（左下角） -->
+  <text x="195" y="315">A</text>
+  
+  <!-- 标注点 B（右下角） -->
+  <text x="410" y="315">B</text>
+  
+  <!-- 标注点 C（右上角） -->
+  <text x="410" y="95">C</text>
+  
+  <!-- 入射光线（平行于 AB，与AB相距为h，从左侧入射到圆弧） -->
+  <!-- 光线水平，y=260（距离AB边h=40），从左侧延伸到与圆弧的交点 -->
+  <!-- 圆弧方程：(x-400)²+(y-300)²=200²，y=260时，x≈204 -->
+  <line x1="20" y1="260" x2="204" y2="260" stroke="blue" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+  
+  <!-- 标注 h：标注入射光线与 AB 边的距离 -->
+  <!-- 标注线：从入射光线(y=260)到AB边(y=300)的垂直线段，两端带箭头 -->
+  <!-- 上端(y=260)箭头向下，下端(y=300)箭头向上 -->
+  <line x1="50" y1="260" x2="50" y2="300" stroke="black" stroke-width="1" 
+        marker-start="url(#arrowhead-black-down)" marker-end="url(#arrowhead-black-up)"/>
+  <!-- h 标注文字：在垂直线段右侧居中 -->
+  <text x="60" y="282">h</text>
+</svg>
