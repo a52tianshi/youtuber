@@ -267,26 +267,208 @@ class OpticalAnimation(Scene):
         
         self.add(incident_group)
         
-        # 第一部分：h从0增加到0.919R，正常速度（4秒）
+        # 第一部分：h从0增加到0.921R，正常速度（4秒）
         self.play(
-            h_tracker.animate.set_value(0.919 * R),
+            h_tracker.animate.set_value(0.921 * R),
             run_time=4,
             rate_func=linear
         )
         
-        # 第二部分：h从0.919R增加到0.925R，速度放慢10倍（40秒）
+        # 第二部分：h从0.921R增加到临界值，速度放慢10倍（5秒）
         self.play(
-            h_tracker.animate.set_value(0.925 * R),
-            run_time=10,  # 10秒
+            h_tracker.animate.set_value(0.92387953251 * R),
+            run_time=5,  # 5秒
             rate_func=linear
         )
         
-        # 第三部分：h慢慢减小，直到绿色出射光线刚好出现
-        # 从0.925R减小到0.923R（临界值），让绿色光线出现
-        self.play(
-            h_tracker.animate.set_value(0.923 * R),
-            run_time=5,  # 20秒，慢慢减小
-            rate_func=linear
-        )
+        # 第三部分：放大红色和绿色光线与BC边的交点区域
+        # 获取当前h值对应的交点位置（使用动画结束时的h值）
+        current_h = h_tracker.get_value()
+        
+        # 直接使用create_incident_ray函数中已有的逻辑来计算交点
+        # 但为了简化，我们重新计算一次
+        ray_y = B[1] + current_h
+        dy = ray_y - B[1]
+        dx_squared = R**2 - dy**2
+        
+        # 确保能计算交点
+        if dx_squared >= 0:
+            dx = np.sqrt(dx_squared)
+            intersection_x = B[0] - dx
+            intersection_point = np.array([intersection_x, ray_y, 0])
+            
+            # 计算红色光线与BC边的交点
+            n1 = 1.0
+            n2 = np.sqrt(3)
+            normal_vec = intersection_point - B
+            normal_length = np.linalg.norm(normal_vec)
+            if normal_length > 0:
+                normal_vec = normal_vec / normal_length
+            incident_dir = np.array([1, 0, 0])
+            cos_incident = np.dot(incident_dir, -normal_vec)
+            sin_incident = np.sqrt(max(0, 1 - cos_incident**2))
+            sin_refracted = (n1 / n2) * sin_incident
+            
+            if sin_refracted <= 1:
+                cos_refracted = np.sqrt(max(0, 1 - sin_refracted**2))
+                incident_normal_component = np.dot(incident_dir, -normal_vec)
+                incident_tangent = incident_dir - incident_normal_component * (-normal_vec)
+                refracted_tangent = (n1 / n2) * incident_tangent
+                refracted_normal = -cos_refracted * normal_vec
+                refracted_dir = refracted_tangent + refracted_normal
+                refracted_length_dir = np.linalg.norm(refracted_dir)
+                if refracted_length_dir > 0:
+                    refracted_dir = refracted_dir / refracted_length_dir
+                
+                # 计算红色光线与BC边的交点
+                if abs(refracted_dir[0]) > 1e-6:
+                    t = (B[0] - intersection_point[0]) / refracted_dir[0]
+                    if t > 0:
+                        bc_intersection = intersection_point + refracted_dir * t
+                        bc_intersection[1] = np.clip(bc_intersection[1], B[1], C[1])
+                        bc_intersection[0] = B[0]  # 确保在BC边上
+                        
+                        # 创建放大区域
+                        zoom_factor = 3.0
+                        # 法线与BC的交点就是bc_intersection
+                        intersection_point_bc = bc_intersection.copy()
+                        
+                        # 计算绿色光线方向（如果存在）
+                        bc_normal = np.array([1, 0, 0])
+                        incident_dir_bc = refracted_dir
+                        cos_incident_bc = np.dot(incident_dir_bc, -bc_normal)
+                        sin_incident_bc = np.sqrt(max(0, 1 - cos_incident_bc**2))
+                        n1_bc = np.sqrt(3)
+                        n2_bc = 1.0
+                        sin_refracted_bc = (n1_bc / n2_bc) * sin_incident_bc
+                        
+                        if sin_refracted_bc <= 1:
+                            cos_refracted_bc = np.sqrt(max(0, 1 - sin_refracted_bc**2))
+                            incident_tangent_bc = np.array([0, incident_dir_bc[1], 0])
+                            if np.linalg.norm(incident_tangent_bc) > 1e-10:
+                                incident_tangent_bc = incident_tangent_bc / np.linalg.norm(incident_tangent_bc) * np.linalg.norm(np.array([0, incident_dir_bc[1], 0]))
+                            refracted_tangent_bc = (n1_bc / n2_bc) * incident_tangent_bc * np.linalg.norm(np.array([0, incident_dir_bc[1], 0]))
+                            refracted_normal_bc = cos_refracted_bc * bc_normal
+                            exit_dir = refracted_tangent_bc + refracted_normal_bc
+                            exit_length_dir = np.linalg.norm(exit_dir)
+                            if exit_length_dir > 0:
+                                exit_dir = exit_dir / exit_length_dir
+                            
+                            # 第一步：在原位置添加法线和角度标记
+                            # 绘制法线（虚线，过交点intersection_point_bc，垂直于BC边）
+                            normal_length_line = 0.8
+                            normal_start = intersection_point_bc - bc_normal * normal_length_line
+                            normal_end = intersection_point_bc + bc_normal * normal_length_line
+                            normal_line = DashedLine(normal_start, normal_end, color=BLACK, stroke_width=3, dash_length=0.1)
+                            
+                            # 计算角度
+                            # 红色光线方向需要取反（因为refracted_dir是从玻璃内部指向BC边，我们需要从BC边指向玻璃内部的方向）
+                            red_ray_dir = -refracted_dir  # 取反，得到从BC边指向玻璃内部的方向
+                            
+                            # alpha角：红色光线与法线反方向的夹角（入射角）
+                            # 法线反方向是向左（-bc_normal = [-1, 0, 0]）
+                            alpha_angle = np.arccos(np.clip(np.dot(red_ray_dir, -bc_normal), -1, 1))
+                            
+                            # 绿色光线方向需要取反（因为exit_dir是从BC边指向空气，我们需要从空气指向BC边的方向来计算折射角）
+                            green_ray_dir = -exit_dir  # 取反，得到从空气指向BC边的方向
+                            
+                            # beta角：绿色光线与法线的夹角（折射角）
+                            # 法线方向是向右（bc_normal = [1, 0, 0]）
+                            beta_angle = np.arccos(np.clip(np.dot(green_ray_dir, bc_normal), -1, 1))
+                            
+                            # 计算红色光线和绿色光线的角度（相对于x轴）
+                            red_angle_from_x = np.arctan2(red_ray_dir[1], red_ray_dir[0])
+                            green_angle_from_x = np.arctan2(green_ray_dir[1], green_ray_dir[0])
+                            
+                            # 绘制角度弧线（以intersection_point_bc为中心）
+                            arc_radius = 0.3
+                            # alpha角弧：从法线反方向（向左，角度PI）到红色光线
+                            # 红色光线应该在左上方，从PI顺时针到红色光线
+                            # 使用alpha_angle，但方向需要根据红色光线的位置确定
+                            if red_ray_dir[1] > 0:
+                                # 红色光线向上，从PI顺时针旋转alpha_angle
+                                alpha_arc_angle = -alpha_angle
+                            else:
+                                # 红色光线向下，从PI逆时针旋转alpha_angle
+                                alpha_arc_angle = alpha_angle
+                            
+                            red_arc = Arc(
+                                radius=arc_radius,
+                                start_angle=PI,  # 法线反方向（向左）
+                                angle=alpha_arc_angle,  # alpha角（小于45度）
+                                arc_center=intersection_point_bc,
+                                color=BLACK,
+                                stroke_width=3
+                            )
+                            # beta角弧：从法线方向（向右，角度0）到90度（垂直向下）
+                            # beta角固定为90度
+                            green_arc = Arc(
+                                radius=arc_radius,
+                                start_angle=0,  # 法线方向（向右）
+                                angle=-PI/2,  # 90度（垂直向下）
+                                arc_center=intersection_point_bc,
+                                color=BLACK,
+                                stroke_width=3
+                            )
+                            
+                            # 标注角度（以intersection_point_bc为中心）
+                            alpha_label = Text("α", font_size=32, color=BLACK)
+                            # alpha角弧从PI开始，如果顺时针旋转-alpha_angle，中点角度是PI - alpha_angle/2
+                            # 如果逆时针旋转alpha_angle，中点角度是PI + alpha_angle/2
+                            if red_ray_dir[1] > 0:
+                                alpha_mid_angle = PI - alpha_angle / 2  # 顺时针，中点在上方
+                            else:
+                                alpha_mid_angle = PI + alpha_angle / 2  # 逆时针，中点在下方
+                            alpha_pos = intersection_point_bc + 0.4 * np.array([np.cos(alpha_mid_angle), np.sin(alpha_mid_angle), 0])
+                            alpha_label.move_to(alpha_pos)
+                            
+                            beta_label = Text("β", font_size=32, color=BLACK)
+                            # beta角固定为90度，标签放在-45度位置（90度角弧的中点，右下方向）
+                            beta_mid_angle = -PI/4  # -45度（右下方向）
+                            beta_pos = intersection_point_bc + 0.4 * np.array([np.cos(beta_mid_angle), np.sin(beta_mid_angle), 0])
+                            beta_label.move_to(beta_pos)
+                            
+                            # 添加法线和角度标记到场景（在原位置）
+                            annotation_group = VGroup(normal_line, red_arc, green_arc, alpha_label, beta_label)
+                            self.add(annotation_group)
+                            self.wait(1)
+                            
+                            # 第二步：将整个场景移动到交点区域并放大（摄像机移动效果）
+                            # 先创建固定版本的入射光线组（替换动态的）
+                            fixed_incident_group = create_incident_ray(current_h)
+                            self.remove(incident_group)
+                            self.add(fixed_incident_group)
+                            
+                            # 将所有场景元素组成一个组，作为整体移动和缩放
+                            all_scene_elements = VGroup(
+                                arc, AB, BC, 
+                                label_A, label_B, label_C,
+                                fixed_incident_group,
+                                annotation_group
+                            )
+                            
+                            # 计算需要移动的偏移量（将法线与BC的交点intersection_point_bc移动到画面中心ORIGIN）
+                            offset = ORIGIN - intersection_point_bc
+                            
+                            # 将整个场景作为一个整体移动和放大（就像摄像机移动）
+                            # 先移动到中心，然后以中心为基准放大
+                            self.play(
+                                all_scene_elements.animate.shift(offset),
+                                run_time=1
+                            )
+                            # 然后以ORIGIN为中心放大
+                            self.play(
+                                all_scene_elements.animate.scale(zoom_factor, about_point=ORIGIN),
+                                run_time=1
+                            )
+                            self.wait(3)
+        
+        # # 第三部分：h慢慢减小，直到绿色出射光线刚好出现(废弃)
+        # # 从0.925R减小到0.923R（临界值），让绿色光线出现
+        # self.play(
+        #     h_tracker.animate.set_value(0.9238795325 * R),
+        #     run_time=5,  # 5秒，慢慢减小
+        #     rate_func=linear
+        # )
         
         self.wait(1)
