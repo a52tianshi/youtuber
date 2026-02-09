@@ -2,13 +2,62 @@ from manim import *
 import numpy as np
 
 class OpticalAnimation(Scene):
+    # 几何参数
+    RADIUS = 3.0  # 半径 R
+    B_POINT_X = 2.0  # B点x坐标
+    B_POINT_Y = -1.0  # B点y坐标
+    
+    # 动画参数
+    H_START = 0.0  # h起始值
+    H_PHASE1_END = 0.921  # 第一阶段h结束值（相对于R的比值）
+    H_PHASE2_END = 0.92387953251  # 第二阶段h结束值（临界值，相对于R的比值）
+    ANIMATION_TIME_PHASE1 = 4.0  # 第一阶段动画时间（秒）
+    ANIMATION_TIME_PHASE2 = 5.0  # 第二阶段动画时间（秒）
+    
+    # 折射率
+    N_AIR = 1.0  # 空气折射率
+    N_GLASS = np.sqrt(3)  # 玻璃折射率
+    
+    # 样式参数
+    STROKE_WIDTH_THICK = 3  # 粗线条宽度
+    STROKE_WIDTH_THIN = 2  # 细线条宽度
+    FONT_SIZE_LARGE = 36  # 大字体
+    FONT_SIZE_MEDIUM = 32  # 中等字体
+    LABEL_BUFF = 0.1  # 标签缓冲距离
+    H_LABEL_BUFF = 0.2  # h标注缓冲距离
+    
+    # 光线参数
+    INCIDENT_RAY_START_OFFSET = -1.0  # 入射光线起始位置偏移
+    ARROW_TIP_LENGTH = 0.3  # 箭头长度
+    RAY_EXTEND_LENGTH = 3.0  # 光线延伸长度
+    
+    # 标注参数
+    H_LINE_X_OFFSET = -0.5  # h标注线x位置偏移
+    H_LINE_BUFF = 0.05  # h标注线缓冲
+    H_LINE_TIP_LENGTH = 0.15  # h标注线箭头长度
+    
+    # 放大视图参数
+    ZOOM_FACTOR = 3.0  # 放大倍数
+    NORMAL_LINE_LENGTH = 0.8  # 法线长度
+    ARC_RADIUS = 0.3  # 角度弧半径
+    LABEL_POSITION_OFFSET = 0.4  # 标签位置偏移
+    DASH_LENGTH = 0.1  # 虚线长度
+    
+    # 数值阈值
+    EPSILON_SMALL = 1e-6  # 小阈值
+    EPSILON_TINY = 1e-10  # 极小阈值
+    
+    # 角度参数
+    BETA_ANGLE = PI / 2  # beta角固定为90度
+    BETA_MID_ANGLE = -PI / 4  # beta角标签位置（-45度）
+    
     def construct(self):
         # 设置背景为白色
         self.camera.background_color = WHITE
         
         # 设置参数
-        R = 3.0  # 半径
-        B = np.array([2, -1, 0])  # B点坐标（圆心，右下角）
+        R = self.RADIUS
+        B = np.array([self.B_POINT_X, self.B_POINT_Y, 0])  # B点坐标（圆心，右下角）
         A = B + np.array([-R, 0, 0])  # A点坐标（左下角）
         C = B + np.array([0, R, 0])  # C点坐标（右上角）
         
@@ -20,19 +69,19 @@ class OpticalAnimation(Scene):
             angle=-PI/2,  # 顺时针90度到C点
             arc_center=B,
             color=BLACK,
-            stroke_width=3
+            stroke_width=self.STROKE_WIDTH_THICK
         )
         
         # 绘制AB边（水平底边）
-        AB = Line(A, B, color=BLACK, stroke_width=3)
+        AB = Line(A, B, color=BLACK, stroke_width=self.STROKE_WIDTH_THICK)
         
         # 绘制BC边（垂直右边）
-        BC = Line(B, C, color=BLACK, stroke_width=3)
+        BC = Line(B, C, color=BLACK, stroke_width=self.STROKE_WIDTH_THICK)
         
         # 标注点A、B、C
-        label_A = Text("A", font_size=36, color=BLACK).next_to(A, DOWN+LEFT, buff=0.1)
-        label_B = Text("B", font_size=36, color=BLACK).next_to(B, DOWN+RIGHT, buff=0.1)
-        label_C = Text("C", font_size=36, color=BLACK).next_to(C, UP+RIGHT, buff=0.1)
+        label_A = Text("A", font_size=self.FONT_SIZE_LARGE, color=BLACK).next_to(A, DOWN+LEFT, buff=self.LABEL_BUFF)
+        label_B = Text("B", font_size=self.FONT_SIZE_LARGE, color=BLACK).next_to(B, DOWN+RIGHT, buff=self.LABEL_BUFF)
+        label_C = Text("C", font_size=self.FONT_SIZE_LARGE, color=BLACK).next_to(C, UP+RIGHT, buff=self.LABEL_BUFF)
         
         # 添加所有静态元素
         self.add(arc, AB, BC, label_A, label_B, label_C)
@@ -59,14 +108,14 @@ class OpticalAnimation(Scene):
             intersection_point = np.array([intersection_x, ray_y, 0])
             
             # 入射光线（从左侧到交点）
-            ray_start = np.array([A[0] - 1, ray_y, 0])  # 从左侧开始
+            ray_start = np.array([A[0] + self.INCIDENT_RAY_START_OFFSET, ray_y, 0])  # 从左侧开始
             
             # 使用Line和Arrowhead创建带箭头的线
-            incident_ray_line = Line(ray_start, intersection_point, color=BLUE, stroke_width=3)
+            incident_ray_line = Line(ray_start, intersection_point, color=BLUE, stroke_width=self.STROKE_WIDTH_THICK)
             arrow_tip = Arrow(
-                intersection_point - 0.3*RIGHT, intersection_point,
+                intersection_point - self.ARROW_TIP_LENGTH*RIGHT, intersection_point,
                 color=BLUE,
-                stroke_width=3,
+                stroke_width=self.STROKE_WIDTH_THICK,
                 buff=0,
                 max_tip_length_to_length_ratio=1.0,
                 max_stroke_width_to_length_ratio=10
@@ -75,8 +124,8 @@ class OpticalAnimation(Scene):
             
             # 计算折射光线
             # 折射率：n1 = 1（空气），n2 = √3（玻璃）
-            n1 = 1.0
-            n2 = np.sqrt(3)
+            n1 = self.N_AIR
+            n2 = self.N_GLASS
             
             # 计算法线方向（从圆心B指向交点，指向玻璃内部）
             normal_vec = intersection_point - B
@@ -127,7 +176,7 @@ class OpticalAnimation(Scene):
                 # 折射光线参数方程：x = intersection_point[0] + t * refracted_dir[0]
                 # 当 x = B[0] 时：t = (B[0] - intersection_point[0]) / refracted_dir[0]
                 red_ray_hits_bc = False  # 标记红色光线是否到达BC边
-                if abs(refracted_dir[0]) > 1e-6:  # 避免除零
+                if abs(refracted_dir[0]) > self.EPSILON_SMALL:  # 避免除零
                     t = (B[0] - intersection_point[0]) / refracted_dir[0]
                     if t > 0:  # 确保是向前延伸
                         refracted_end = intersection_point + refracted_dir * t
@@ -137,7 +186,7 @@ class OpticalAnimation(Scene):
                             red_ray_hits_bc = True
                         else:
                             # 如果不在BC边范围内，检查是否接近BC边端点
-                            if abs(refracted_end[0] - B[0]) < 1e-6:
+                            if abs(refracted_end[0] - B[0]) < self.EPSILON_SMALL:
                                 # 使用BC边的端点
                                 if refracted_end[1] < B[1]:
                                     refracted_end = np.array([B[0], B[1], 0])
@@ -146,23 +195,23 @@ class OpticalAnimation(Scene):
                                 red_ray_hits_bc = True
                             else:
                                 # 如果不在BC边上，使用足够远的点
-                                refracted_end = intersection_point + refracted_dir * 3.0
+                                refracted_end = intersection_point + refracted_dir * self.RAY_EXTEND_LENGTH
                     else:
                         # 如果t <= 0，说明折射光线不指向BC边，使用足够远的点
-                        refracted_end = intersection_point + refracted_dir * 3.0
+                        refracted_end = intersection_point + refracted_dir * self.RAY_EXTEND_LENGTH
                 else:
                     # 如果refracted_dir[0]接近0，折射光线几乎垂直，延伸到BC边
-                    refracted_end = np.array([B[0], intersection_point[1] + refracted_dir[1] * 3.0, 0])
+                    refracted_end = np.array([B[0], intersection_point[1] + refracted_dir[1] * self.RAY_EXTEND_LENGTH, 0])
                     # 限制在BC边范围内
                     refracted_end[1] = np.clip(refracted_end[1], B[1], C[1])
                     if B[1] <= refracted_end[1] <= C[1]:
                         red_ray_hits_bc = True
                 
-                refracted_ray_line = Line(intersection_point, refracted_end, color=RED, stroke_width=3)
+                refracted_ray_line = Line(intersection_point, refracted_end, color=RED, stroke_width=self.STROKE_WIDTH_THICK)
                 refracted_arrow = Arrow(
-                    refracted_end - 0.3*refracted_dir, refracted_end,
+                    refracted_end - self.ARROW_TIP_LENGTH*refracted_dir, refracted_end,
                     color=RED,
-                    stroke_width=3,
+                    stroke_width=self.STROKE_WIDTH_THICK,
                     buff=0,
                     max_tip_length_to_length_ratio=1.0,
                     max_stroke_width_to_length_ratio=10
@@ -184,8 +233,8 @@ class OpticalAnimation(Scene):
                     sin_incident_bc = np.sqrt(max(0, 1 - cos_incident_bc**2))
                     
                     # 折射率：n1 = √3（玻璃），n2 = 1（空气）
-                    n1_bc = np.sqrt(3)
-                    n2_bc = 1.0
+                    n1_bc = self.N_GLASS
+                    n2_bc = self.N_AIR
                     
                     # 根据折射定律：n1*sin(θ1) = n2*sin(θ2)
                     sin_refracted_bc = (n1_bc / n2_bc) * sin_incident_bc
@@ -201,7 +250,7 @@ class OpticalAnimation(Scene):
                         # 计算折射光线方向（从玻璃到空气）
                         # 入射方向的切向分量（平行于BC边，即垂直方向）
                         incident_tangent_bc = np.array([0, incident_dir_bc[1], 0])
-                        incident_tangent_bc = incident_tangent_bc / (np.linalg.norm(incident_tangent_bc) + 1e-10)
+                        incident_tangent_bc = incident_tangent_bc / (np.linalg.norm(incident_tangent_bc) + self.EPSILON_TINY)
                         
                         # 折射光线的切向分量
                         refracted_tangent_bc = (n1_bc / n2_bc) * incident_tangent_bc * np.linalg.norm(np.array([0, incident_dir_bc[1], 0]))
@@ -219,14 +268,14 @@ class OpticalAnimation(Scene):
                             exit_dir = exit_dir / exit_length_dir  # 归一化
                         
                         # 绘制绿色折射光线（从BC边延伸到足够远）
-                        exit_length = 3.0
+                        exit_length = self.RAY_EXTEND_LENGTH
                         exit_end = refracted_end + exit_dir * exit_length
                         
-                        exit_ray_line = Line(refracted_end, exit_end, color=GREEN, stroke_width=3)
+                        exit_ray_line = Line(refracted_end, exit_end, color=GREEN, stroke_width=self.STROKE_WIDTH_THICK)
                         exit_arrow = Arrow(
-                            exit_end - 0.3*exit_dir, exit_end,
+                            exit_end - self.ARROW_TIP_LENGTH*exit_dir, exit_end,
                             color=GREEN,
-                            stroke_width=3,
+                            stroke_width=self.STROKE_WIDTH_THICK,
                             buff=0,
                             max_tip_length_to_length_ratio=1.0,
                             max_stroke_width_to_length_ratio=10
@@ -237,7 +286,7 @@ class OpticalAnimation(Scene):
                     exit_ray = VGroup()
             
             # 标注h的垂直线段（从AB到光线）
-            h_line_x = A[0] - 0.5  # 标注线的x位置
+            h_line_x = A[0] + self.H_LINE_X_OFFSET  # 标注线的x位置
             h_line_start = np.array([h_line_x, B[1], 0])  # AB边上的点
             h_line_end = np.array([h_line_x, ray_y, 0])  # 光线上的点
             
@@ -245,20 +294,20 @@ class OpticalAnimation(Scene):
             h_line = DoubleArrow(
                 h_line_start, h_line_end,
                 color=BLACK,
-                stroke_width=2,
-                buff=0.05,
-                tip_length=0.15
+                stroke_width=self.STROKE_WIDTH_THIN,
+                buff=self.H_LINE_BUFF,
+                tip_length=self.H_LINE_TIP_LENGTH
             )
             
             # h标注文字：显示 h = (h/R) R
             h_ratio = h_value / R
-            h_label = Text(f"h = {h_ratio:.3f} R", font_size=32, color=BLACK)
-            h_label.next_to(h_line, LEFT, buff=0.2)
+            h_label = Text(f"h = {h_ratio:.3f} R", font_size=self.FONT_SIZE_MEDIUM, color=BLACK)
+            h_label.next_to(h_line, LEFT, buff=self.H_LABEL_BUFF)
             
             return VGroup(incident_ray, refracted_ray, exit_ray, h_line, h_label)
         
-        # 创建动画：h从0到0.99R
-        h_tracker = ValueTracker(0)
+        # 创建动画：h从H_START到H_PHASE2_END*R
+        h_tracker = ValueTracker(self.H_START)
         
         # 创建可更新的入射光线组
         incident_group = always_redraw(
@@ -267,17 +316,17 @@ class OpticalAnimation(Scene):
         
         self.add(incident_group)
         
-        # 第一部分：h从0增加到0.921R，正常速度（4秒）
+        # 第一部分：h从0增加到H_PHASE1_END*R，正常速度
         self.play(
-            h_tracker.animate.set_value(0.921 * R),
-            run_time=4,
+            h_tracker.animate.set_value(self.H_PHASE1_END * R),
+            run_time=self.ANIMATION_TIME_PHASE1,
             rate_func=linear
         )
         
-        # 第二部分：h从0.921R增加到临界值，速度放慢10倍（5秒）
+        # 第二部分：h从H_PHASE1_END*R增加到临界值H_PHASE2_END*R
         self.play(
-            h_tracker.animate.set_value(0.92387953251 * R),
-            run_time=5,  # 5秒
+            h_tracker.animate.set_value(self.H_PHASE2_END * R),
+            run_time=self.ANIMATION_TIME_PHASE2,
             rate_func=linear
         )
         
@@ -298,8 +347,8 @@ class OpticalAnimation(Scene):
             intersection_point = np.array([intersection_x, ray_y, 0])
             
             # 计算红色光线与BC边的交点
-            n1 = 1.0
-            n2 = np.sqrt(3)
+            n1 = self.N_AIR
+            n2 = self.N_GLASS
             normal_vec = intersection_point - B
             normal_length = np.linalg.norm(normal_vec)
             if normal_length > 0:
@@ -321,7 +370,7 @@ class OpticalAnimation(Scene):
                     refracted_dir = refracted_dir / refracted_length_dir
                 
                 # 计算红色光线与BC边的交点
-                if abs(refracted_dir[0]) > 1e-6:
+                if abs(refracted_dir[0]) > self.EPSILON_SMALL:
                     t = (B[0] - intersection_point[0]) / refracted_dir[0]
                     if t > 0:
                         bc_intersection = intersection_point + refracted_dir * t
@@ -329,7 +378,7 @@ class OpticalAnimation(Scene):
                         bc_intersection[0] = B[0]  # 确保在BC边上
                         
                         # 创建放大区域
-                        zoom_factor = 3.0
+                        zoom_factor = self.ZOOM_FACTOR
                         # 法线与BC的交点就是bc_intersection
                         intersection_point_bc = bc_intersection.copy()
                         
@@ -338,14 +387,14 @@ class OpticalAnimation(Scene):
                         incident_dir_bc = refracted_dir
                         cos_incident_bc = np.dot(incident_dir_bc, -bc_normal)
                         sin_incident_bc = np.sqrt(max(0, 1 - cos_incident_bc**2))
-                        n1_bc = np.sqrt(3)
-                        n2_bc = 1.0
+                        n1_bc = self.N_GLASS
+                        n2_bc = self.N_AIR
                         sin_refracted_bc = (n1_bc / n2_bc) * sin_incident_bc
                         
                         if sin_refracted_bc <= 1:
                             cos_refracted_bc = np.sqrt(max(0, 1 - sin_refracted_bc**2))
                             incident_tangent_bc = np.array([0, incident_dir_bc[1], 0])
-                            if np.linalg.norm(incident_tangent_bc) > 1e-10:
+                            if np.linalg.norm(incident_tangent_bc) > self.EPSILON_TINY:
                                 incident_tangent_bc = incident_tangent_bc / np.linalg.norm(incident_tangent_bc) * np.linalg.norm(np.array([0, incident_dir_bc[1], 0]))
                             refracted_tangent_bc = (n1_bc / n2_bc) * incident_tangent_bc * np.linalg.norm(np.array([0, incident_dir_bc[1], 0]))
                             refracted_normal_bc = cos_refracted_bc * bc_normal
@@ -356,10 +405,10 @@ class OpticalAnimation(Scene):
                             
                             # 第一步：在原位置添加法线和角度标记
                             # 绘制法线（虚线，过交点intersection_point_bc，垂直于BC边）
-                            normal_length_line = 0.8
+                            normal_length_line = self.NORMAL_LINE_LENGTH
                             normal_start = intersection_point_bc - bc_normal * normal_length_line
                             normal_end = intersection_point_bc + bc_normal * normal_length_line
-                            normal_line = DashedLine(normal_start, normal_end, color=BLACK, stroke_width=3, dash_length=0.1)
+                            normal_line = DashedLine(normal_start, normal_end, color=BLACK, stroke_width=self.STROKE_WIDTH_THICK, dash_length=self.DASH_LENGTH)
                             
                             # 计算角度
                             # 红色光线方向需要取反（因为refracted_dir是从玻璃内部指向BC边，我们需要从BC边指向玻璃内部的方向）
@@ -381,7 +430,7 @@ class OpticalAnimation(Scene):
                             green_angle_from_x = np.arctan2(green_ray_dir[1], green_ray_dir[0])
                             
                             # 绘制角度弧线（以intersection_point_bc为中心）
-                            arc_radius = 0.3
+                            arc_radius = self.ARC_RADIUS
                             # alpha角弧：从法线反方向（向左，角度PI）到红色光线
                             # 红色光线应该在左上方，从PI顺时针到红色光线
                             # 使用alpha_angle，但方向需要根据红色光线的位置确定
@@ -398,34 +447,34 @@ class OpticalAnimation(Scene):
                                 angle=alpha_arc_angle,  # alpha角（小于45度）
                                 arc_center=intersection_point_bc,
                                 color=BLACK,
-                                stroke_width=3
+                                stroke_width=self.STROKE_WIDTH_THICK
                             )
                             # beta角弧：从法线方向（向右，角度0）到90度（垂直向下）
                             # beta角固定为90度
                             green_arc = Arc(
                                 radius=arc_radius,
                                 start_angle=0,  # 法线方向（向右）
-                                angle=-PI/2,  # 90度（垂直向下）
+                                angle=-self.BETA_ANGLE,  # 90度（垂直向下）
                                 arc_center=intersection_point_bc,
                                 color=BLACK,
-                                stroke_width=3
+                                stroke_width=self.STROKE_WIDTH_THICK
                             )
                             
                             # 标注角度（以intersection_point_bc为中心）
-                            alpha_label = Text("α", font_size=32, color=BLACK)
+                            alpha_label = Text("α", font_size=self.FONT_SIZE_MEDIUM, color=BLACK)
                             # alpha角弧从PI开始，如果顺时针旋转-alpha_angle，中点角度是PI - alpha_angle/2
                             # 如果逆时针旋转alpha_angle，中点角度是PI + alpha_angle/2
                             if red_ray_dir[1] > 0:
                                 alpha_mid_angle = PI - alpha_angle / 2  # 顺时针，中点在上方
                             else:
                                 alpha_mid_angle = PI + alpha_angle / 2  # 逆时针，中点在下方
-                            alpha_pos = intersection_point_bc + 0.4 * np.array([np.cos(alpha_mid_angle), np.sin(alpha_mid_angle), 0])
+                            alpha_pos = intersection_point_bc + self.LABEL_POSITION_OFFSET * np.array([np.cos(alpha_mid_angle), np.sin(alpha_mid_angle), 0])
                             alpha_label.move_to(alpha_pos)
                             
-                            beta_label = Text("β", font_size=32, color=BLACK)
+                            beta_label = Text("β", font_size=self.FONT_SIZE_MEDIUM, color=BLACK)
                             # beta角固定为90度，标签放在-45度位置（90度角弧的中点，右下方向）
-                            beta_mid_angle = -PI/4  # -45度（右下方向）
-                            beta_pos = intersection_point_bc + 0.4 * np.array([np.cos(beta_mid_angle), np.sin(beta_mid_angle), 0])
+                            beta_mid_angle = self.BETA_MID_ANGLE  # -45度（右下方向）
+                            beta_pos = intersection_point_bc + self.LABEL_POSITION_OFFSET * np.array([np.cos(beta_mid_angle), np.sin(beta_mid_angle), 0])
                             beta_label.move_to(beta_pos)
                             
                             # 添加法线和角度标记到场景（在原位置）
