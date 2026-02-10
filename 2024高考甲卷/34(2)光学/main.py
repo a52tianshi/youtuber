@@ -562,18 +562,29 @@ class OpticalAnimation(Scene):
         # 绘制角度弧和标签
         arc_radius = ARC_RADIUS
         
-        # theta 角弧：从蓝色光线反向到法线反方向（左上方向）
+        # theta 角弧：从蓝色光线反向到法线正方向（左上方向）
         normal_reverse_angle = np.arctan2(normal_reverse[1], normal_reverse[0])
+        normal_angle = normal_reverse_angle + PI
         blue_reverse_angle = np.arctan2(blue_ray_dir_reverse[1], blue_ray_dir_reverse[0])  # PI（水平向左）
         
-        # 绘制 theta 角弧（在左上方向，沿着 x 轴反转）
+        # 绘制 theta 角弧（在对顶角位置，对面）
         # theta_angle 已经是小于90度的角度
-        # 从蓝色光线开始，向下（顺时针）旋转 theta_angle，沿着 x 轴反转
+        # 从蓝色光线开始，向上（逆时针）旋转，使用补角使其在对顶角位置
         blue_angle = np.arctan2(blue_ray_dir[1], blue_ray_dir[0])  # 0（水平向右）
+        # 蓝色反向
+        blue_reverse_angle = np.arctan2(blue_ray_dir_reverse[1], blue_ray_dir_reverse[0])  # PI（水平向左）
+        # 计算从蓝色光线到法线正方向的角度差
+        angle_to_normal = normal_angle - blue_reverse_angle
+        # 归一化到 [-PI, PI]
+        if angle_to_normal > PI:
+            angle_to_normal -= 2 * PI
+        elif angle_to_normal < -PI:
+            angle_to_normal += 2 * PI
+        
         theta_arc = Arc(
             radius=arc_radius,
-            start_angle=blue_angle,  # 从蓝色光线（水平向右，角度0）开始
-            angle=-theta_angle,  # 向下（顺时针）旋转 theta_angle（小于90度），沿着 x 轴反转
+            start_angle=blue_reverse_angle,  # 从蓝色光线反向（水平向左，角度PI）开始
+            angle=angle_to_normal,  # 旋转到法线反方向，在对顶角位置
             arc_center=intersection_point,
             color=BLACK,
             stroke_width=STROKE_WIDTH_THICK
