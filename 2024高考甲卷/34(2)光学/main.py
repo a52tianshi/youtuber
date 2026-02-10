@@ -461,12 +461,186 @@ class OpticalAnimation(Scene):
                                 self.play(FadeIn(formula_group), run_time=1)
                             self.wait(3)
         
-        # # 第三部分：h慢慢减小，直到绿色出射光线刚好出现(废弃)
-        # # 从0.925R减小到0.923R（临界值），让绿色光线出现
-        # self.play(
-        #     h_tracker.animate.set_value(0.9238795325 * R),
-        #     run_time=5,  # 5秒，慢慢减小
-        #     rate_func=linear
-        # )
+        # 第四部分：新场景 - 移动到蓝红光线交点（入射光线与圆弧的交点），绘制法线和角度标注
+        current_h = h_tracker.get_value()
+        self._create_arc_intersection_view(current_h, create_incident_ray, A, B, C, R,
+                                          arc, AB, BC, label_A, label_B, label_C)
         
         self.wait(1)
+    
+    def _create_arc_intersection_view(self, current_h, create_incident_ray, A, B, C, R,
+                                     arc, AB, BC, label_A, label_B, label_C):
+        """
+        创建圆弧交点视图：移动到蓝红光线交点，绘制法线和角度标注
+        
+        Args:
+            current_h: 当前h值
+            create_incident_ray: 创建入射光线的函数
+            A, B, C: 三个顶点坐标
+            R: 半径
+            arc, AB, BC, label_A, label_B, label_C: 静态元素
+        """
+        # 先清除所有场景元素，重新开始
+        self.clear()
+        
+        # 重新创建静态元素（确保在原始位置）
+        arc, AB, BC, label_A, label_B, label_C, A_new, B_new, C_new = create_static_elements()
+        self.add(arc, AB, BC, label_A, label_B, label_C)
+        
+        # 计算入射光线与圆弧的交点
+        ray_y = B_new[1] + current_h
+        dy = ray_y - B_new[1]
+        dx_squared = R**2 - dy**2
+        
+        if dx_squared < 0:
+            return
+        
+        dx = np.sqrt(dx_squared)
+        intersection_x = B_new[0] - dx
+        intersection_point = np.array([intersection_x, ray_y, 0])
+        
+        # 计算法线方向（从圆心B指向交点，指向玻璃内部）
+        normal_vec = intersection_point - B_new
+        normal_length = np.linalg.norm(normal_vec)
+        if normal_length > 0:
+            normal_vec = normal_vec / normal_length
+        
+        # 第一步：创建固定版本的入射光线组
+        fixed_incident_group = create_incident_ray(current_h)
+        self.add(fixed_incident_group)
+        
+        # 计算蓝色光线（入射光线）方向
+        blue_ray_dir = np.array([1, 0, 0])  # 水平向右
+        
+        # 计算红色光线（折射光线）方向
+        n1 = N_AIR
+        n2 = N_GLASS
+        incident_dir = np.array([1, 0, 0])
+        cos_incident = np.dot(incident_dir, -normal_vec)
+        sin_incident = np.sqrt(max(0, 1 - cos_incident**2))
+        sin_refracted = (n1 / n2) * sin_incident
+        
+        if sin_refracted <= 1:
+            cos_refracted = np.sqrt(max(0, 1 - sin_refracted**2))
+            incident_normal_component = np.dot(incident_dir, -normal_vec)
+            incident_tangent = incident_dir - incident_normal_component * (-normal_vec)
+            refracted_tangent = (n1 / n2) * incident_tangent
+            refracted_normal = -cos_refracted * normal_vec
+            red_ray_dir = refracted_tangent + refracted_normal
+            red_ray_length = np.linalg.norm(red_ray_dir)
+            if red_ray_length > 0:
+                red_ray_dir = red_ray_dir / red_ray_length
+        else:
+            red_ray_dir = None
+        
+        # 绘制法线（虚线）
+        normal_start = intersection_point - normal_vec * NORMAL_LINE_LENGTH
+        normal_end = intersection_point + normal_vec * NORMAL_LINE_LENGTH
+        normal_line = DashedLine(normal_start, normal_end, color=BLACK, 
+                                stroke_width=STROKE_WIDTH_THICK, dash_length=DASH_LENGTH)
+        
+        # 计算角度 theta（蓝色光线反向与法线的夹角）
+        # 蓝色光线反向（向左）
+        blue_ray_dir_reverse = -blue_ray_dir  # [-1, 0, 0]（水平向左）
+        # 法线反方向（指向外部，即从交点指向圆心方向）
+        normal_reverse = -normal_vec
+        # 计算蓝色光线反向与法线反方向的夹角
+        cos_theta = np.clip(np.dot(blue_ray_dir_reverse, normal_reverse), -1, 1)
+        theta_angle = np.arccos(cos_theta)
+        
+        # 确保 theta 小于 90 度
+        if theta_angle > PI / 2:
+            theta_angle = PI - theta_angle
+        
+        # 计算角度 phi（红线与法线的夹角）
+        if red_ray_dir is not None:
+            # phi 是折射光线与法线反方向的夹角（从玻璃内部看）
+            phi_angle = np.arccos(np.clip(np.dot(red_ray_dir, normal_reverse), -1, 1))
+        else:
+            phi_angle = None
+        
+        # 绘制角度弧和标签
+        arc_radius = ARC_RADIUS
+        
+        # theta 角弧：从蓝色光线反向到法线反方向（左上方向）
+        normal_reverse_angle = np.arctan2(normal_reverse[1], normal_reverse[0])
+        blue_reverse_angle = np.arctan2(blue_ray_dir_reverse[1], blue_ray_dir_reverse[0])  # PI（水平向左）
+        
+        # 绘制 theta 角弧（在左上方向，沿着 x 轴反转）
+        # theta_angle 已经是小于90度的角度
+        # 从蓝色光线开始，向下（顺时针）旋转 theta_angle，沿着 x 轴反转
+        blue_angle = np.arctan2(blue_ray_dir[1], blue_ray_dir[0])  # 0（水平向右）
+        theta_arc = Arc(
+            radius=arc_radius,
+            start_angle=blue_angle,  # 从蓝色光线（水平向右，角度0）开始
+            angle=-theta_angle,  # 向下（顺时针）旋转 theta_angle（小于90度），沿着 x 轴反转
+            arc_center=intersection_point,
+            color=BLACK,
+            stroke_width=STROKE_WIDTH_THICK
+        )
+        
+        # theta 标签：左上方向
+        theta_mid_angle = normal_reverse_angle - theta_angle / 2
+        # 调整位置：向左上移动（约 135 度，即 3*PI/4）
+        theta_offset_angle = 3 * PI / 4  # 左上方向（135度）
+        theta_pos = intersection_point + LABEL_POSITION_OFFSET * 1.2 * np.array([np.cos(theta_offset_angle), np.sin(theta_offset_angle), 0])
+        theta_label = Text("θ", font_size=FONT_SIZE_MEDIUM, color=BLACK)
+        theta_label.move_to(theta_pos)
+        
+        # phi 角弧和标签（如果红色光线存在）
+        phi_arc = None
+        phi_label = None
+        if red_ray_dir is not None and phi_angle is not None:
+            phi_arc = Arc(
+                radius=arc_radius * 0.7,  # 稍小一点，避免重叠
+                start_angle=normal_reverse_angle,
+                angle=-phi_angle if red_ray_dir[1] >= 0 else phi_angle,
+                arc_center=intersection_point,
+                color=BLACK,
+                stroke_width=STROKE_WIDTH_THICK
+            )
+            
+            # phi 标签位置：右下方向，避免和图像重合
+            # phi 角是从法线反方向到红色光线的角度，标签放在右下
+            # phi 标签位置：右下方向，避免和图像重合
+            # phi 角是从法线反方向到红色光线的角度，标签放在右下
+            phi_mid_angle = normal_reverse_angle - phi_angle / 2
+            # 调整位置：向右下移动更多，避免重合
+            # 使用右下方向（约 -45 度，即 -PI/4）
+            phi_offset_angle = -PI / 4  # 右下方向（-45度）
+            phi_pos = intersection_point + LABEL_POSITION_OFFSET * 1.5 * np.array([np.cos(phi_offset_angle), np.sin(phi_offset_angle), 0])
+            phi_label = Text("φ", font_size=FONT_SIZE_MEDIUM, color=BLACK)
+            phi_label.move_to(phi_pos)
+        
+        # 第二步：在原位置添加法线和角度标记
+        annotation_group = VGroup(normal_line, theta_arc, theta_label)
+        if phi_arc is not None and phi_label is not None:
+            annotation_group.add(phi_arc, phi_label)
+        self.add(annotation_group)
+        self.wait(1)
+        
+        # 第三步：将整个场景移动到交点区域并放大（摄像机移动效果）
+        # 将所有场景元素组成一个组，作为整体移动和缩放
+        all_scene_elements = VGroup(
+            arc, AB, BC,
+            label_A, label_B, label_C,
+            fixed_incident_group,
+            annotation_group
+        )
+        
+        # 计算需要移动的偏移量（将交点intersection_point移动到画面中心ORIGIN）
+        offset = ORIGIN - intersection_point
+        
+        # 将整个场景作为一个整体移动和放大（就像摄像机移动）
+        # 先移动到中心，然后以中心为基准放大
+        self.play(
+            all_scene_elements.animate.shift(offset),
+            run_time=1
+        )
+        # 然后以ORIGIN为中心放大
+        self.play(
+            all_scene_elements.animate.scale(ZOOM_FACTOR, about_point=ORIGIN),
+            run_time=1
+        )
+        
+        self.wait(2)
