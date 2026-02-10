@@ -1,11 +1,79 @@
 from manim import *
 import numpy as np
+import subprocess
+import shutil
+import os
+
+# 配置画布大小为 1.5 倍
+config.frame_width = 14.4  # 默认 8，1.5倍 = 12，但为了更宽，设为 14.4
+config.frame_height = 8.1  # 默认 4.5，1.5倍 = 6.75，设为 8.1
 
 class OpticalAnimation(Scene):
     # 几何参数
     RADIUS = 3.0  # 半径 R
     B_POINT_X = 2.0  # B点x坐标
     B_POINT_Y = -1.0  # B点y坐标
+    
+    def check_latex_available(self):
+        """检查 LaTeX 编译器是否可用（Manim 只支持 pdflatex）"""
+        # Manim 的 MathTex 只支持 pdflatex（需要 DVI 输出）
+        # 优先检查 pdflatex
+        if shutil.which('pdflatex'):
+            print(f"DEBUG: Found LaTeX command 'pdflatex' in PATH")
+            return 'pdflatex'
+        
+        # 也检查其他命令（虽然不能用于 MathTex，但可以用于其他用途）
+        latex_commands = ['xelatex', 'lualatex']
+        for cmd in latex_commands:
+            if shutil.which(cmd):
+                print(f"DEBUG: Found '{cmd}' but Manim MathTex only supports pdflatex")
+                # 不返回，继续查找 pdflatex
+        
+        # 如果 PATH 中没有，检查常见的 LaTeX 安装位置（macOS）
+        common_paths = [
+            '/Library/TeX/texbin/pdflatex',
+            '/Library/TeX/texbin/xelatex',
+            '/usr/local/texlive/*/bin/*/pdflatex',
+            '/usr/local/texlive/*/bin/*/xelatex',
+        ]
+        
+        import glob
+        for pattern in common_paths:
+            matches = glob.glob(pattern)
+            if matches:
+                cmd_path = matches[0]
+                cmd_name = cmd_path.split('/')[-1]
+                print(f"DEBUG: Found LaTeX at {cmd_path}, but not in PATH")
+                print(f"DEBUG: To fix, add to PATH: export PATH=\"/Library/TeX/texbin:$PATH\"")
+                # 即使不在 PATH，也可以尝试直接使用
+                if os.path.exists(cmd_path):
+                    return cmd_name
+        
+        print("DEBUG: LaTeX not found. Please install LaTeX:")
+        print("DEBUG: macOS: brew install --cask mactex")
+        print("DEBUG: Or: brew install --cask basictex")
+        return None
+    
+    def create_tex_template(self):
+        """创建 LaTeX 模板（注意：Manim 的 MathTex 只支持 pdflatex，不支持 xelatex）"""
+        try:
+            # 尝试导入 TexTemplate
+            try:
+                from manim import TexTemplate
+            except ImportError:
+                # 某些版本的 Manim 可能路径不同
+                from manim.mobject.text.tex_mobject import TexTemplate
+            
+            # Manim 的 MathTex 只支持 pdflatex（需要 DVI 输出）
+            # xelatex 输出 PDF/XDV，不兼容
+            if shutil.which('pdflatex'):
+                template = TexTemplate()
+                template.add_to_preamble(r"\usepackage{amsmath}")
+                template.tex_compiler = "pdflatex"
+                return template
+        except Exception as e:
+            print(f"Failed to create TexTemplate: {e}")
+        return None
     
     # 动画参数
     H_START = 0.0  # h起始值
@@ -510,6 +578,96 @@ class OpticalAnimation(Scene):
                                 all_scene_elements.animate.scale(zoom_factor, about_point=ORIGIN),
                                 run_time=1
                             )
+                            
+                            # 在右侧添加公式
+                            # 检查 LaTeX 是否可用
+                            latex_cmd = self.check_latex_available()
+                            print(f"DEBUG: LaTeX command found: {latex_cmd}")
+                            
+                            formula_group = None
+                            use_math_tex = False
+                            
+                            if latex_cmd:
+                                # 先测试一个简单的 MathTex 是否能工作
+                                try:
+                                    test_tex = MathTex(r"\sin\alpha", font_size=24, color=BLACK)
+                                    print("DEBUG: Simple MathTex test successful")
+                                    use_math_tex = True
+                                except Exception as e:
+                                    print(f"DEBUG: Simple MathTex test failed: {e}")
+                                    use_math_tex = False
+                                
+                                if use_math_tex:
+                                    # 先尝试使用中文公式
+                                    tex_template = self.create_tex_template()
+                                    
+                                    # 确保有基本的 tex_template（包含 amsmath）
+                                    if not tex_template:
+                                        try:
+                                            from manim import TexTemplate
+                                            tex_template = TexTemplate()
+                                            tex_template.add_to_preamble(r"\usepackage{amsmath}")
+                                            # 只使用 pdflatex（Manim 唯一支持）
+                                            tex_template.tex_compiler = "pdflatex"
+                                        except:
+                                            pass
+                                    
+                                    try:
+                                        # 使用英文公式：glass 和 air
+                                        formula_lines_en = [
+                                            r"n_{\text{glass}}\sin\alpha = n_{\text{air}}\sin\beta",
+                                            r"n_{\text{glass}} = \sqrt{3}",
+                                            r"n_{\text{air}} = 1",
+                                            r"\sin\beta = 1",
+                                            r"\sin\alpha = \frac{n_{\text{air}}}{n_{\text{glass}}} \sin\beta",
+                                            r"\sin\alpha = \frac{1}{\sqrt{3}}"
+                                        ]
+                                        # 使用 tex_template
+                                        if tex_template:
+                                            print(f"DEBUG: Using tex_template with compiler: {tex_template.tex_compiler}")
+                                            formula_group = VGroup(*[
+                                                MathTex(line, font_size=48, color=BLACK, tex_template=tex_template) 
+                                                for line in formula_lines_en
+                                            ])
+                                        else:
+                                            # 如果没有 tex_template，尝试默认模板
+                                            print("DEBUG: Using default MathTex template")
+                                            formula_group = VGroup(*[
+                                                MathTex(line, font_size=48, color=BLACK) 
+                                                for line in formula_lines_en
+                                            ])
+                                        formula_group.arrange(DOWN, aligned_edge=LEFT, buff=0.3)
+                                        print("DEBUG: Successfully created MathTex formulas (English: glass/air)")
+                                    except Exception as e:
+                                        print(f"DEBUG: MathTex creation failed: {e}")
+                                        import traceback
+                                        traceback.print_exc()
+                                        use_math_tex = False
+                            
+                            # 如果 MathTex 失败或不可用，使用 Text（使用英文）
+                            if not use_math_tex or formula_group is None:
+                                print("DEBUG: Using Text fallback for formulas (English: glass/air)")
+                                # 使用英文版本：glass 和 air
+                                formula_lines = [
+                                    "n_glass sin α = n_air sin β",
+                                    "n_glass = √3",
+                                    "n_air = 1",
+                                    "sin β = 1",
+                                    "sin α = (n_air/n_glass) sin β",
+                                    "sin α = 1/√3"
+                                ]
+                                formula_group = VGroup(*[Text(line, font_size=40, color=BLACK) for line in formula_lines])
+                                formula_group.arrange(DOWN, aligned_edge=LEFT, buff=0.2)
+                            
+                            # 设置位置（调整：避免和 beta 字符重合，更靠右）
+                            if formula_group:
+                                # 向右移动更多，避免和 beta 字符重合
+                                formula_group.shift(RIGHT * 4.0)
+                                # 垂直居中（不向上偏移）
+                                # formula_group.shift(UP * (formula_group.get_height() / 2))  # 移除这行，保持垂直居中
+                            
+                            # 显示公式
+                            self.play(FadeIn(formula_group), run_time=1)
                             self.wait(3)
         
         # # 第三部分：h慢慢减小，直到绿色出射光线刚好出现(废弃)

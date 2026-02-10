@@ -8,6 +8,35 @@
 brew install cairo pkg-config
 ```
 
+### LaTeX 支持（用于 MathTex 渲染数学公式）
+
+如果要使用 `MathTex` 渲染 LaTeX 数学公式（推荐），需要安装 LaTeX 编译器：
+
+**macOS:**
+```bash
+# 安装 MacTeX（完整版，包含所有 LaTeX 包，约 4GB）
+brew install --cask mactex
+
+# 或者安装 BasicTeX（精简版，约 100MB，需要时再安装包）
+brew install --cask basictex
+# 如果使用 BasicTeX，可能需要安装额外包：
+sudo tlmgr update --self
+sudo tlmgr install ctex amsmath
+```
+
+**验证 LaTeX 安装：**
+```bash
+# 检查 LaTeX 编译器是否可用
+which pdflatex
+which xelatex
+which lualatex
+```
+
+**注意：**
+- 如果未安装 LaTeX，代码会自动回退到使用 `Text` 显示公式（纯文本）
+- 安装 LaTeX 后，`MathTex` 可以正确渲染数学公式
+- 对于中文公式，推荐使用 XeLaTeX（`xelatex`）
+
 如果没有安装 Homebrew，请先安装：
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
