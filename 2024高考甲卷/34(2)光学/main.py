@@ -8,7 +8,7 @@ import numpy as np
 # 导入配置和工具模块
 from config import *
 from scene_builder import create_static_elements
-from formula_renderer import create_formula_group
+from formula_renderer import create_formula_group, create_arc_formula_group
 from latex_utils import check_latex_available, create_tex_template
 
 # 配置画布大小
@@ -653,5 +653,10 @@ class OpticalAnimation(Scene):
             all_scene_elements.animate.scale(ZOOM_FACTOR, about_point=ORIGIN),
             run_time=1
         )
+        
+        # 在右侧添加公式（n_air sin θ = n_glass sin φ 等）
+        arc_formula_group = create_arc_formula_group()
+        if arc_formula_group:
+            self.play(FadeIn(arc_formula_group), run_time=1)
         
         self.wait(2)

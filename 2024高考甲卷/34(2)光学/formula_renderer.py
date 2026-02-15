@@ -84,3 +84,63 @@ def create_formula_group():
         # 垂直居中（不向上偏移）
     
     return formula_group
+
+
+def create_arc_formula_group():
+    """
+    创建圆弧交点场景的公式组（n_air sin θ = n_glass sin φ 等）
+    
+    Returns:
+        VGroup: 包含所有公式的组
+    """
+    latex_cmd = check_latex_available()
+    tex_template = create_tex_template()
+    
+    formula_group = None
+    use_math_tex = False
+    
+    if latex_cmd:
+        try:
+            test_tex = MathTex(r"\sin\theta", font_size=FONT_SIZE_FORMULA, color=BLACK)
+            use_math_tex = True
+        except Exception:
+            use_math_tex = False
+        
+        if use_math_tex:
+            try:
+                formula_lines = [
+                    r"n_{\text{air}}\sin\theta = n_{\text{glass}}\sin\phi",
+                    r"n_{\text{glass}} = \sqrt{3}",
+                    r"n_{\text{air}} = 1",
+                    r"\sin\phi = \frac{n_{\text{air}}}{n_{\text{glass}}} \sin\theta",
+                    r"\sin\phi = \frac{1}{\sqrt{3}} \sin\theta",
+                ]
+                if tex_template:
+                    formula_group = VGroup(*[
+                        MathTex(line, font_size=FONT_SIZE_FORMULA, color=BLACK, tex_template=tex_template)
+                        for line in formula_lines
+                    ])
+                else:
+                    formula_group = VGroup(*[
+                        MathTex(line, font_size=FONT_SIZE_FORMULA, color=BLACK)
+                        for line in formula_lines
+                    ])
+                formula_group.arrange(DOWN, aligned_edge=LEFT, buff=0.3)
+            except Exception:
+                use_math_tex = False
+    
+    if not use_math_tex or formula_group is None:
+        formula_lines = [
+            "n_air sin θ = n_glass sin φ",
+            "n_glass = √3",
+            "n_air = 1",
+            "sin φ = (n_air/n_glass) sin θ",
+            "sin φ = (1/√3) sin θ",
+        ]
+        formula_group = VGroup(*[Text(line, font_size=FONT_SIZE_FORMULA // 1.2, color=BLACK) for line in formula_lines])
+        formula_group.arrange(DOWN, aligned_edge=LEFT, buff=0.2)
+    
+    if formula_group:
+        formula_group.shift(RIGHT * FORMULA_RIGHT_OFFSET)
+    
+    return formula_group
